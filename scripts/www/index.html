@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>刷题程序</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: #f5f6f8; color: #222; font-size: 16px;
+    overflow: hidden;
+  }
+  .app {
+    display: flex; flex-direction: column;
+    height: 100vh; height: 100dvh;
+    padding: 8px; gap: 6px;
+  }
+  .topbar {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 6px; flex: 0 0 auto;
+  }
+  .topbar button {
+    padding: 10px 2px; border: none; border-radius: 8px;
+    background: #3b82f6; color: #fff; font-size: 13px; cursor: pointer;
+  }
+  .topbar button:active { background: #2563eb; }
+  .question {
+    flex: 1 1 auto; overflow-y: auto; background: #fff; border-radius: 10px;
+    padding: 12px; white-space: pre-wrap; line-height: 1.6; font-size: 16px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .options {
+    flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px;
+    max-height: 42vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  }
+  .opt {
+    padding: 14px 12px; border-radius: 8px; border: 2px solid #d1d5db;
+    background: #fff; font-size: 15px; text-align: left; cursor: pointer; line-height: 1.45;
+  }
+  .opt.selected { border-color: #3b82f6; background: #eff6ff; }
+  .fill-wrap {
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .fill-input {
+    width: 100%; padding: 12px; font-size: 16px;
+    border: 1px solid #ccc; border-radius: 8px; outline: none;
+  }
+  .fill-input:focus { border-color: #3b82f6; }
+  .tip {
+    min-height: 24px; font-size: 15px; font-weight: bold; text-align: center; flex: 0 0 auto;
+  }
+  .tip.correct { color: #009933; }
+  .tip.partial { color: #cc7700; }
+  .tip.wrong { color: #cc0000; }
+  .tip.info { color: #cc6600; }
+  .bottombar {
+    display: grid; grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: 6px; flex: 0 0 auto;
+  }
+  .bottombar button {
+    padding: 13px 4px; border: none; border-radius: 8px; font-size: 14px; cursor: pointer;
+    background: #e5e7eb; color: #222;
+  }
+  .bottombar button.primary { background: #3b82f6; color: #fff; }
+  .bottombar button:active { opacity: 0.8; }
+
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    display: flex; align-items: center; justify-content: center; z-index: 100;
+  }
+  .modal {
+    background: #fff; border-radius: 12px; width: 94%; max-width: 520px;
+    max-height: 82vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .modal-title {
+    padding: 14px; font-weight: bold; font-size: 17px; border-bottom: 1px solid #eee;
+  }
+  .modal-body { flex: 1; overflow-y: auto; padding: 10px; }
+  .modal-footer {
+    padding: 10px; display: flex; gap: 8px; border-top: 1px solid #eee;
+  }
+  .modal-footer button {
+    flex: 1; padding: 10px; border: none; border-radius: 8px;
+    background: #3b82f6; color: #fff; font-size: 15px;
+  }
+  .modal-footer button.cancel { background: #e5e7eb; color: #222; }
+  .modal-footer button.danger { background: #ef4444; color: #fff; }
+  .list-item {
+    padding: 14px 10px; border-bottom: 1px solid #f0f0f0;
+    cursor: pointer; font-size: 14px; line-height: 1.45;
+  }
+  .list-item:active { background: #f0f4ff; }
+  .jump-input, .name-input {
+    width: 100%; padding: 14px; font-size: 16px;
+    border: 1px solid #ccc; border-radius: 8px;
+    margin-bottom: 8px;
+  }
+  .paste-area {
+    width: 100%; min-height: 180px; padding: 10px; font-size: 14px;
+    border: 1px solid #ccc; border-radius: 8px; resize: vertical;
+    font-family: monospace; line-height: 1.4;
+    margin-bottom: 8px;
+  }
+  .bank-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 8px; border-bottom: 1px solid #eee; gap: 8px;
+  }
+  .bank-item .name {
+    flex: 1; cursor: pointer; font-size: 15px; word-break: break-all;
+  }
+  .bank-item .count {
+    font-size: 12px; color: #888; margin-left: 6px;
+  }
+  .bank-item button {
+    padding: 6px 10px; border: none; border-radius: 6px;
+    background: #ef4444; color: #fff; font-size: 13px; cursor: pointer;
+  }
+  .bank-item button:active { opacity: 0.8; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <button id="btnAdd">录入题库</button>
+    <button id="btnBanks">选择题库</button>
+    <button id="btnJump">跳转</button>
+    <button id="btnList">列表</button>
+  </div>
+  <div class="question" id="question">请点击【录入题库】粘贴题目，或点击【选择题库】选择已保存的题库</div>
+  <div class="options" id="options"></div>
+  <div class="tip" id="tip"></div>
+  <div class="bottombar">
+    <button id="btnPrev">上一题</button>
+    <button id="btnSubmit" class="primary">提交</button>
+    <button id="btnNext">下一题</button>
+    <button id="btnErr">错题本</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'quiz_banks_v2';
+
+let banks = {};
+let activeName = null;
+
+let qList = [];
+let idx = 0;
+let total = 0;
+let score = 0;
+let selected = new Set();
+let fillInputs = [];
+let records = [];
+let errorSet = new Set();
+let currentMode = 'order';
+
+const $ = id => document.getElementById(id);
+const questionEl = $('question');
+const optionsEl = $('options');
+const tipEl = $('tip');
+
+function loadStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    banks = data.banks || {};
+    activeName = data.activeName || null;
+  } catch (e) {
+    banks = {}; activeName = null;
+  }
+}
+
+function saveStorage() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ banks, activeName }));
+  } catch (e) {
+    showTip('保存失败：本地存储空间可能不足', 'wrong');
+  }
+}
+
+function normalizeText(s) {
+  return String(s)
+    .replace(/\s+/g, '')
+    .replace(/[，。！？；：、,.!?;:（）()【】\[\]“”"'‘’]/g, '')
+    .toUpperCase();
+}
+
+function normalizeAnswer(ans, qType) {
+  let s = ans.replace(/\s+/g, '').toUpperCase();
+  if (qType === 'judge') {
+    if (['A','对','正确','√','T','TRUE','Y','YES'].includes(s)) return 'A';
+    if (['B','错','错误','×','F','FALSE','N','NO'].includes(s)) return 'B';
+  }
+  return s;
+}
+
+function parseLines(text) {
+  const lines = text.split(/\r?\n/);
+  const list = [];
+  for (const rawLine of lines) {
+    const raw = rawLine.trim();
+    if (!raw) continue;
+    const parts = raw.split('||');
+    if (parts.length !== 2) continue;
+    const fullText = parts[0].trim();
+    const ansRaw = parts[1].trim();
+
+    if (/^填[:：]/.test(ansRaw)) {
+      const ansText = ansRaw.replace(/^填[:：]\s*/, '');
+      const blanks = ansText.split('|').map(seg =>
+        seg.split('/').map(x => x.trim()).filter(Boolean)
+      ).filter(arr => arr.length > 0);
+      if (!blanks.length) continue;
+      list.push({
+        body: fullText,
+        type: 'fill',
+        blanks,
+        options: [],
+        answerSet: new Set(),
+        isMulti: false
+      });
+      continue;
+    }
+
+    const isChoice = /A\..*?B\./s.test(fullText);
+    let body, options, qType, ansStore;
+    if (isChoice) {
+      const bodyMatch = fullText.match(/^(.*?)(?=A\.)/s);
+      body = bodyMatch ? bodyMatch[1].trim() : fullText;
+      const optText = fullText.slice(fullText.indexOf('A.'));
+      const matches = [...optText.matchAll(/([ABCD])\.\s*/g)];
+      options = [];
+      for (let i = 0; i < matches.length; i++) {
+        const m = matches[i];
+        const end = i + 1 < matches.length ? matches[i + 1].index : optText.length;
+        const letter = m[1];
+        const content = optText.slice(m.index + m[0].length, end).trim();
+        options.push({ letter, text: `${letter}. ${content}` });
+      }
+      qType = 'choice';
+      const ansParts = ansRaw.split(/[、，,]/).map(x => x.trim().toUpperCase()).filter(Boolean);
+      ansStore = ansParts.join('');
+    } else {
+      body = fullText;
+      options = [{ letter: 'A', text: '对' }, { letter: 'B', text: '错' }];
+      qType = 'judge';
+      ansStore = normalizeAnswer(ansRaw, qType);
+    }
+    list.push({
+      body, options, type: qType,
+      answerRaw: ansStore,
+      answerSet: new Set(ansStore.split('')),
+      isMulti: qType === 'choice' && new Set(ansStore.split('')).size >= 2
+    });
+  }
+  return list;
+}
+
+$('btnAdd').addEventListener('click', () => {
+  const html = `
+    <div style="font-size:13px;color:#666;margin-bottom:6px;">给题库起个名字（如：思政题库、英语二选一）</div>
+    <input class="name-input" id="bankNameInput" type="text" placeholder="输入题库名称">
+    <div style="font-size:13px;color:#666;margin-bottom:6px;">
+      选择/判断：题目||A；填空：题目||填:答案1/答案2|答案3
+    </div>
+    <textarea class="paste-area" id="pasteArea" placeholder="粘贴题库内容..."></textarea>
+  `;
+  showModal('录入题库', html, [
+    { text: '取消', cls: 'cancel', onClick: closeModal },
+    { text: '保存题库', onClick: () => {
+        const name = $('bankNameInput').value.trim();
+        const text = $('pasteArea').value.trim();
+        if (!name) { showTip('请填写题库名称', 'info'); return; }
+        if (!text) { showTip('请粘贴题库内容', 'info'); return; }
+        const qs = parseLines(text);
+        if (!qs.length) { showTip('未解析到有效题目，检查格式', 'info'); return; }
+        banks[name] = { rawText: text, count: qs.length, updatedAt: Date.now() };
+        activeName = name;
+        saveStorage();
+        closeModal();
+        askShuffle(qs, name);
+      } }
+  ]);
+});
+
+$('btnBanks').addEventListener('click', showBanksModal);
+
+function showBanksModal() {
+  const names = Object.keys(banks);
+  if (!names.length) {
+    showTip('还没有保存任何题库，请先点击【录入题库】', 'info');
+    return;
+  }
+  let html = '';
+  names.forEach(name => {
+    const b = banks[name];
+    const activeMark = (name === activeName) ? ' ✅' : '';
+    const date = new Date(b.updatedAt).toLocaleString();
+    html += `
+      <div class="bank-item">
+        <div class="name" data-bank="${escapeAttr(name)}">
+          ${escapeHtml(name)}${activeMark}
+          <div class="count">${b.count} 题 · ${date}</div>
+        </div>
+        <button data-del="${escapeAttr(name)}">删除</button>
+      </div>
+    `;
+  });
+  showModal('选择题库', html, [{ text: '关闭', cls: 'cancel', onClick: closeModal }]);
+
+  document.querySelectorAll('.bank-item .name').forEach(el => {
+    el.addEventListener('click', () => {
+      const name = el.dataset.bank;
+      const b = banks[name];
+      const qs = parseLines(b.rawText);
+      if (!qs.length) { showTip('该题库解析失败', 'wrong'); return; }
+      activeName = name;
+      saveStorage();
+      closeModal();
+      askShuffle(qs, name);
+    });
+  });
+
+  document.querySelectorAll('.bank-item button[data-del]').forEach(el => {
+    el.addEventListener('click', e => {
+      e.stopPropagation();
+      const name = el.dataset.del;
+      delete banks[name];
+      if (activeName === name) activeName = null;
+      saveStorage();
+      closeModal();
+      showBanksModal();
+    });
+  });
+}
+
+function askShuffle(qs, bankName) {
+  showModal(`答题模式 - ${escapeHtml(bankName || '')}`,
+    '<div style="text-align:center;padding:10px;">是否使用乱序答题？</div>',
+    [
+      { text: '顺序', cls: 'cancel', onClick: () => { closeModal(); startQuiz(qs, 'order'); } },
+      { text: '乱序', onClick: () => { closeModal(); const copy = [...qs]; shuffle(copy); startQuiz(copy, 'shuffle'); } }
+    ]);
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+function startQuiz(list, mode) {
+  qList = list; idx = 0; total = list.length; score = 0;
+  errorSet = new Set(); selected = new Set(); fillInputs = [];
+  currentMode = mode;
+  records = Array.from({ length: total }, () => ({ selected: new Set(), fillValues: [], status: null, tip: '' }));
+  showQuestion();
+}
+
+function showQuestion() {
+  if (idx >= total) { finishQuiz(); return; }
+  const item = qList[idx];
+  const rec = records[idx];
+  selected = new Set(rec.selected);
+  fillInputs = [];
+
+  const prefix = item.type === 'fill' ? '【填空题】' : (item.isMulti ? '【多选题】' : '');
+  questionEl.textContent = `第 ${idx + 1}/${total} 题\n\n${prefix}${item.body}`;
+  questionEl.scrollTop = 0;
+  optionsEl.innerHTML = '';
+
+  if (item.type === 'fill') {
+    const wrap = document.createElement('div');
+    wrap.className = 'fill-wrap';
+    item.blanks.forEach((_, i) => {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'fill-input';
+      input.placeholder = `第 ${i + 1} 空`;
+      input.value = rec.fillValues ? (rec.fillValues[i] || '') : '';
+      wrap.appendChild(input);
+      fillInputs.push(input);
+    });
+    optionsEl.appendChild(wrap);
+  } else {
+    item.options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.className = 'opt' + (selected.has(opt.letter) ? ' selected' : '');
+      btn.textContent = opt.text;
+      btn.addEventListener('click', () => onOption(opt.letter, btn));
+      optionsEl.appendChild(btn);
+    });
+  }
+
+  if (rec.tip) {
+    tipEl.textContent = rec.tip;
+    tipEl.className = 'tip ' + (rec.status || 'info');
+  } else {
+    tipEl.textContent = ''; tipEl.className = 'tip';
+  }
+}
+
+function onOption(letter, btn) {
+  const item = qList[idx];
+  if (item.isMulti) {
+    if (selected.has(letter)) { selected.delete(letter); btn.classList.remove('selected'); }
+    else { selected.add(letter); btn.classList.add('selected'); }
+  } else {
+    selected = new Set([letter]);
+    optionsEl.querySelectorAll('.opt').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+  }
+}
+
+function showTip(text, cls) {
+  tipEl.textContent = text;
+  tipEl.className = 'tip ' + (cls || 'info');
+}
+
+$('btnSubmit').addEventListener('click', check);
+
+function check() {
+  if (!qList.length) return;
+  const item = qList[idx];
+  const rec = records[idx];
+
+  if (item.type === 'fill') {
+    const values = fillInputs.map(inp => inp.value);
+    if (values.some(v => !v.trim())) { showTip('请填写所有空', 'info'); return; }
+    const normVals = values.map(normalizeText);
+    let allOk = true;
+    let anyOk = false;
+    item.blanks.forEach((alts, i) => {
+      const hit = alts.some(a => normalizeText(a) === normVals[i]);
+      if (hit) anyOk = true;
+      else allOk = false;
+    });
+    const rightStr = item.blanks.map(alts => alts.join('/')).join(' | ');
+    if (allOk) {
+      if (rec.status !== 'correct') score++;
+      rec.selected = new Set();
+      rec.fillValues = values;
+      rec.status = 'correct';
+      rec.tip = '✅ 回答正确';
+      errorSet.delete(idx);
+      showTip(rec.tip, 'correct');
+      setTimeout(() => { idx++; showQuestion(); }, 350);
+    } else if (anyOk) {
+      errorSet.add(idx);
+      if (rec.status === 'correct') score--;
+      rec.selected = new Set();
+      rec.fillValues = values;
+      rec.status = 'partial';
+      rec.tip = `⚠️ 部分正确，参考答案：${rightStr}`;
+      showTip(rec.tip, 'partial');
+    } else {
+      errorSet.add(idx);
+      if (rec.status === 'correct') score--;
+      rec.selected = new Set();
+      rec.fillValues = values;
+      rec.status = 'wrong';
+      rec.tip = `❌ 回答错误，参考答案：${rightStr}`;
+      showTip(rec.tip, 'wrong');
+    }
+    return;
+  }
+
+  if (!selected.size) { showTip('请先选择选项！', 'info'); return; }
+  const rightSet = item.answerSet;
+  const rightStr = [...rightSet].sort().join('、');
+  const selArr = [...selected].sort();
+  const rightArr = [...rightSet].sort();
+  const equal = selArr.length === rightArr.length && selArr.every((v, i) => v === rightArr[i]);
+  const subset = selArr.every(v => rightSet.has(v));
+
+  if (equal) {
+    if (rec.status !== 'correct') score++;
+    rec.selected = new Set(selected);
+    rec.status = 'correct';
+    rec.tip = '✅ 回答正确';
+    errorSet.delete(idx);
+    showTip(rec.tip, 'correct');
+    setTimeout(() => { idx++; showQuestion(); }, 350);
+  } else if (subset) {
+    errorSet.add(idx);
+    if (rec.status === 'correct') score--;
+    rec.selected = new Set(selected);
+    rec.status = 'partial';
+    rec.tip = `⚠️ 回答不全，正确答案：${rightStr}`;
+    showTip(rec.tip, 'partial');
+  } else {
+    errorSet.add(idx);
+    if (rec.status === 'correct') score--;
+    rec.selected = new Set();
+    rec.status = 'wrong';
+    rec.tip = `❌ 回答错误，正确答案：${rightStr}`;
+    selected.clear();
+    optionsEl.querySelectorAll('.opt').forEach(b => b.classList.remove('selected'));
+    showTip(rec.tip, 'wrong');
+  }
+}
+
+function finishQuiz() {
+  questionEl.textContent = `答题结束！得分：${score}/${total}`;
+  optionsEl.innerHTML = '';
+  tipEl.textContent = ''; tipEl.className = 'tip';
+  showModal('答题结束', `<div style="text-align:center;padding:10px;">得分：${score}/${total}<br>是否查看错题本？</div>`,
+    [
+      { text: '关闭', cls: 'cancel', onClick: closeModal },
+      { text: '查看错题本', onClick: () => { closeModal(); showErrorBook(); } }
+    ]);
+}
+
+$('btnPrev').addEventListener('click', () => {
+  if (idx > 0) { idx--; showQuestion(); }
+  else showTip('已经是第一题', 'info');
+});
+$('btnNext').addEventListener('click', () => {
+  if (idx < total - 1) { idx++; showQuestion(); }
+  else showTip('已经是最后一题', 'info');
+});
+
+$('btnJump').addEventListener('click', () => {
+  if (!total) return;
+  showModal('跳转到题号', `<input class="jump-input" id="jumpInput" type="number" min="1" max="${total}" placeholder="1 ~ ${total}">`,
+    [
+      { text: '取消', cls: 'cancel', onClick: closeModal },
+      { text: '跳转', onClick: () => {
+          const v = parseInt($('jumpInput').value, 10);
+          if (v >= 1 && v <= total) { idx = v - 1; closeModal(); showQuestion(); }
+          else showTip(`题号范围：1 ~ ${total}`, 'info');
+        } }
+    ]);
+});
+
+$('btnList').addEventListener('click', () => {
+  if (!total) return;
+  const indices = Array.from({ length: total }, (_, i) => i);
+  showListModal('全部题目列表', indices);
+});
+$('btnErr').addEventListener('click', showErrorBook);
+
+function showErrorBook() {
+  const indices = [...errorSet].sort((a, b) => a - b);
+  showListModal('错题本', indices, '暂无错题');
+}
+
+function showListModal(title, indices, emptyText) {
+  let html = '';
+  if (!indices.length) {
+    html = `<div style="padding:20px;text-align:center;color:#888;">${emptyText || '暂无'}</div>`;
+  } else {
+    indices.forEach(i => {
+      const item = qList[i];
+      const short = item.body.length > 40 ? item.body.slice(0, 40) + '...' : item.body;
+      const mark = errorSet.has(i) ? '【错题】' : '';
+      html += `<div class="list-item" data-idx="${i}">${i + 1}. ${mark}${short}</div>`;
+    });
+  }
+  showModal(title, html, [{ text: '关闭', cls: 'cancel', onClick: closeModal }]);
+  document.querySelectorAll('.list-item').forEach(el => {
+    el.addEventListener('click', () => {
+      idx = parseInt(el.dataset.idx, 10);
+      closeModal();
+      showQuestion();
+    });
+  });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function escapeAttr(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+let modalMask = null;
+function showModal(title, bodyHtml, buttons) {
+  closeModal();
+  modalMask = document.createElement('div');
+  modalMask.className = 'modal-mask';
+  const modal = document.createElement('div');
+  modal.className = 'modal';
+  modal.innerHTML = `
+    <div class="modal-title">${title}</div>
+    <div class="modal-body">${bodyHtml}</div>
+    <div class="modal-footer"></div>
+  `;
+  const footer = modal.querySelector('.modal-footer');
+  buttons.forEach(b => {
+    const btn = document.createElement('button');
+    btn.textContent = b.text;
+    if (b.cls) btn.className = b.cls;
+    btn.addEventListener('click', b.onClick);
+    footer.appendChild(btn);
+  });
+  modalMask.appendChild(modal);
+  document.body.appendChild(modalMask);
+  modalMask.addEventListener('click', e => { if (e.target === modalMask) closeModal(); });
+}
+function closeModal() {
+  if (modalMask) { modalMask.remove(); modalMask = null; }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  loadStorage();
+  const names = Object.keys(banks);
+  if (activeName && banks[activeName]) {
+    const qs = parseLines(banks[activeName].rawText);
+    if (qs.length) {
+      questionEl.textContent = `已加载上次题库：${activeName}（${qs.length} 题）\n点击【选择题库】可切换或删除`;
+      askShuffle(qs, activeName);
+    }
+  } else if (names.length) {
+    questionEl.textContent = `已有 ${names.length} 个题库，点击【选择题库】选择`;
+  }
+});
+</script>
+</body>
+</html>
